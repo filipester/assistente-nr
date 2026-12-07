@@ -1,0 +1,38 @@
+[project]
+name = "assistente-nr"
+version = "0.1.0"
+description = "Perguntas sobre Normas Regulamentadoras (NRs) com RAG e citação do item da norma"
+readme = "README.md"
+authors = [
+    { name = "Filipe", email = "filipester@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "anthropic>=2.16.0",
+    "fastapi>=0.165.0",
+    "fastembed>=0.9.1",
+    "httpx>=0.29.0",
+    "numpy>=2.5.5",
+    "pdfplumber>=0.11.11",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[project.scripts]
+assistente-nr = "assistente_nr:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint.per-file-ignores]
+# Lista de stopwords fica mais legível como uma string só.
+"src/assistente_nr/index.py" = ["SIM905"]
