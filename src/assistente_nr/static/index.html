@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistente de NRs</title>
+<style>
+  :root {
+    --fundo: #f6f7f9; --cartao: #fff; --texto: #1f2328; --suave: #59636e;
+    --borda: #d1d9e0; --destaque: #0b5cad; --erro: #b42318; --erro-fundo: #fef3f2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fundo: #0d1117; --cartao: #161b22; --texto: #e6edf3; --suave: #9198a1;
+      --borda: #30363d; --destaque: #4493f8; --erro: #ff7b72; --erro-fundo: #2d1214;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fundo); color: var(--texto); line-height: 1.5;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--suave); margin: 0 0 24px; }
+  form { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; }
+  label { font-weight: 600; display: block; margin-bottom: 6px; }
+  textarea {
+    width: 100%; min-height: 76px; resize: vertical; font: inherit; color: inherit;
+    padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo);
+  }
+  .linha { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+  .espaco { flex: 1; }
+  select, button {
+    font: inherit; color: inherit; padding: 8px 14px;
+    border: 1px solid var(--borda); border-radius: 8px; background: var(--cartao);
+  }
+  button { cursor: pointer; }
+  button.principal { background: var(--destaque); border-color: var(--destaque); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .exemplos { margin-top: 12px; font-size: .9rem; color: var(--suave); }
+  .exemplos button { font-size: .85rem; padding: 3px 10px; border-radius: 999px; margin: 4px 4px 0 0; }
+  .status { color: var(--suave); margin: 20px 0 4px; }
+  .erro {
+    color: var(--erro); background: var(--erro-fundo); border: 1px solid currentColor;
+    border-radius: 8px; padding: 12px 14px; margin-top: 20px;
+  }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 12px; padding: 16px; margin-top: 12px; }
+  .cartao h3 { font-size: 1rem; margin: 0 0 8px; color: var(--destaque); }
+  .texto-norma { white-space: pre-line; font-size: .95rem; margin: 0; }
+  .mais { margin-top: 8px; font-size: .85rem; padding: 3px 10px; }
+  .resposta p { margin: 0 0 12px; }
+  .resposta ul, .resposta ol { margin: 0 0 12px; padding-left: 22px; }
+  .resposta sup a { color: var(--destaque); text-decoration: none; font-weight: 600; }
+  .fontes { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--borda); font-size: .9rem; }
+  .fontes ol { padding-left: 22px; margin: 8px 0 0; }
+  .fontes li { margin-bottom: 10px; }
+  .fontes li:target { background: var(--erro-fundo); background: color-mix(in srgb, var(--destaque) 12%, transparent); border-radius: 6px; }
+  .citado { display: block; color: var(--suave); white-space: pre-line; }
+  .aviso { color: var(--suave); font-size: .8rem; margin-top: 32px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Assistente de NRs</h1>
+  <p class="sub" id="carregadas">Dúvidas sobre Normas Regulamentadoras, com o item exato da norma.</p>
+
+  <form id="form">
+    <label for="pergunta">Sua pergunta</label>
+    <textarea id="pergunta" maxlength="1000" placeholder="Ex.: Quem pode operar uma caldeira?"></textarea>
+
+    <div class="linha">
+      <select id="nr" aria-label="Norma">
+        <option value="">Todas as normas</option>
+        <option value="NR-01">NR-01 · Disposições gerais e riscos</option>
+        <option value="NR-10">NR-10 · Eletricidade</option>
+        <option value="NR-12">NR-12 · Máquinas e equipamentos</option>
+        <option value="NR-13">NR-13 · Caldeiras e vasos de pressão</option>
+        <option value="NR-35">NR-35 · Trabalho em altura</option>
+      </select>
+      <span class="espaco"></span>
+      <button type="submit" value="buscar" title="Mostra o texto da norma. Não usa IA.">Buscar trechos</button>
+      <button type="submit" value="perguntar" class="principal" id="perguntar"
+              title="O Claude lê os trechos e escreve a resposta, citando os itens.">Perguntar ao Claude</button>
+    </div>
+
+    <div class="exemplos">Exemplos:
+      <button type="button">Quem pode operar uma caldeira?</button>
+      <button type="button">A partir de que altura é trabalho em altura?</button>
+      <button type="button">Prensa precisa de comando bimanual?</button>
+    </div>
+  </form>
+
+  <div id="saida" aria-live="polite"></div>
+
+  <p class="aviso">Ferramenta de estudo e consulta. Não substitui o texto oficial publicado
+    nem a análise de um profissional habilitado em segurança do trabalho.</p>
+</main>
+
+<script>
+const $ = (seletor) => document.querySelector(seletor);
+const form = $("#form"), campo = $("#pergunta"), nr = $("#nr"), saida = $("#saida");
+
+// Mensagens para os códigos de erro que a API devolve.
+const MENSAGENS = {
+  503: "A resposta com o Claude precisa da chave da API da Anthropic (ANTHROPIC_API_KEY), " +
+       "que está ausente ou inválida no servidor. Enquanto isso, use “Buscar trechos”: " +
+       "é grátis e mostra o texto da norma.",
+  429: "Muitas perguntas seguidas. Espere alguns segundos e tente de novo.",
+  502: "O servidor não conseguiu falar com a API da Anthropic. Confira a internet e tente de novo.",
+  500: "Erro inesperado no servidor. Veja a mensagem no terminal onde ele está rodando.",
+};
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  executar(e.submitter ? e.submitter.value : "perguntar");
+});
+
+// Enter envia a pergunta; Shift+Enter quebra a linha.
+campo.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    form.requestSubmit($("#perguntar"));
+  }
+});
+
+document.querySelectorAll(".exemplos button").forEach((b) =>
+  b.addEventListener("click", () => { campo.value = b.textContent; campo.focus(); })
+);
+
+fetch("/health").then((r) => r.json()).then((d) => {
+  $("#carregadas").textContent =
+    `Dúvidas sobre Normas Regulamentadoras, com o item exato da norma. ${d.trechos} trechos carregados.`;
+}).catch(() => {});
+
+async function executar(acao) {
+  const pergunta = campo.value.trim();
+  if (pergunta.length < 3) return mostrarErro("Escreva uma pergunta com pelo menos 3 letras.");
+
+  ocupado(true);
+  status(acao === "perguntar"
+    ? "Buscando nas normas e escrevendo a resposta. Pode levar até um minuto…"
+    : "Buscando…");
+  try {
+    if (acao === "buscar") {
+      const params = new URLSearchParams({ q: pergunta, k: 8 });
+      if (nr.value) params.set("nr", nr.value);
+      mostrarTrechos(await chamar("/busca?" + params));
+    } else {
+      const corpo = { pergunta };
+      if (nr.value) corpo.nr = nr.value;
+      mostrarResposta(await chamar("/perguntas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(corpo),
+      }));
+    }
+  } catch (erro) {
+    mostrarErro(erro.message);
+  } finally {
+    ocupado(false);
+  }
+}
+
+// Chama a API e transforma erro HTTP em mensagem legível.
+async function chamar(url, opcoes) {
+  let r;
+  try {
+    r = await fetch(url, opcoes);
+  } catch {
+    throw new Error("Não foi possível falar com o servidor. Ele está ligado?");
+  }
+  const dados = await r.json().catch(() => null);
+  if (r.ok) return dados;
+  const detalhe = dados && typeof dados.detail === "string" ? dados.detail : null;
+  throw new Error(MENSAGENS[r.status] || detalhe || `Erro ${r.status}.`);
+}
+
+function mostrarTrechos(trechos) {
+  saida.replaceChildren();
+  if (!trechos.length) return status("Nenhum trecho encontrado.");
+  status(`${trechos.length} trechos mais relevantes, do mais para o menos relevante:`);
+  for (const t of trechos) {
+    const cartao = elemento("div", "cartao");
+    cartao.append(elemento("h3", "", t.titulo));
+    const texto = elemento("p", "texto-norma");
+    cartao.append(texto);
+    const LIMITE = 450;
+    if (t.texto.length > LIMITE) {
+      texto.textContent = t.texto.slice(0, LIMITE) + "…";
+      const mais = elemento("button", "mais", "Ver texto completo");
+      mais.type = "button";
+      mais.onclick = () => { texto.textContent = t.texto; mais.remove(); };
+      cartao.append(mais);
+    } else {
+      texto.textContent = t.texto;
+    }
+    saida.append(cartao);
+  }
+}
+
+function mostrarResposta(r) {
+  saida.replaceChildren();
+  const cartao = elemento("div", "cartao");
+  const resposta = elemento("div", "resposta");
+  resposta.innerHTML = formatar(r.resposta); // seguro: formatar() escapa o texto antes
+  cartao.append(resposta);
+
+  if (r.fontes.length) {
+    const fontes = elemento("div", "fontes");
+    fontes.append(elemento("strong", "", "Fontes"));
+    const lista = elemento("ol");
+    r.fontes.forEach((f, i) => {
+      const item = elemento("li");
+      item.id = `fonte-${i + 1}`;
+      item.append(elemento("strong", "", f.titulo));
+      const citado = f.trecho.length > 300 ? f.trecho.slice(0, 300) + "…" : f.trecho;
+      item.append(elemento("span", "citado", citado));
+      lista.append(item);
+    });
+    fontes.append(lista);
+    cartao.append(fontes);
+  }
+  saida.append(cartao);
+}
+
+// Markdown mínimo da resposta do Claude: parágrafos, listas, **negrito**,
+// títulos e as marcas [1] viram links para a fonte.
+function formatar(texto) {
+  const inline = (s) => escapar(s)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[(\d+)\]/g, '<sup><a href="#fonte-$1">[$1]</a></sup>');
+  const html = [];
+  let lista = null, tipo = "";
+  const fecharLista = () => {
+    if (lista) html.push(`<${tipo}>${lista.join("")}</${tipo}>`);
+    lista = null;
+  };
+  for (const bruta of texto.split("\n")) {
+    const l = bruta.trim();
+    const marcador = l.match(/^[-*•]\s+(.*)/);
+    const numero = l.match(/^\d+[.)]\s+(.*)/);
+    if (marcador || numero) {
+      const t = marcador ? "ul" : "ol";
+      if (lista && tipo !== t) fecharLista();
+      if (!lista) { lista = []; tipo = t; }
+      lista.push(`<li>${inline((marcador || numero)[1])}</li>`);
+      continue;
+    }
+    fecharLista();
+    if (!l) continue;
+    const titulo = l.match(/^#{1,6}\s+(.*)/);
+    html.push(titulo ? `<p><strong>${inline(titulo[1])}</strong></p>` : `<p>${inline(l)}</p>`);
+  }
+  fecharLista();
+  return html.join("");
+}
+
+function escapar(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function elemento(tag, classe = "", texto = "") {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto) e.textContent = texto;
+  return e;
+}
+
+function status(texto) {
+  saida.replaceChildren(elemento("p", "status", texto));
+}
+
+function mostrarErro(texto) {
+  saida.replaceChildren(elemento("div", "erro", texto));
+}
+
+function ocupado(sim) {
+  form.querySelectorAll("button, select, textarea").forEach((e) => (e.disabled = sim));
+}
+</script>
+</body>
+</html>

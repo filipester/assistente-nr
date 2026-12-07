@@ -5,9 +5,11 @@ Documentação interativa em http://localhost:8000/docs
 """
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import anthropic
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from assistente_nr import PASTA_INDICE
@@ -15,6 +17,8 @@ from assistente_nr.index import Indice
 from assistente_nr.rag import SemCredenciais, perguntar
 
 estado: dict = {}
+
+PAGINA = Path(__file__).parent / "static" / "index.html"
 
 
 @asynccontextmanager
@@ -55,6 +59,12 @@ class FonteOut(BaseModel):
 class RespostaOut(BaseModel):
     resposta: str
     fontes: list[FonteOut]
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def pagina() -> str:
+    """Página de perguntas para o usuário final. Ela só chama /busca e /perguntas."""
+    return PAGINA.read_text(encoding="utf-8")
 
 
 @app.get("/health")

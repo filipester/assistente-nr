@@ -315,6 +315,14 @@ def cliente_api(indice_api):
     return TestClient(api.app)
 
 
+def test_pagina_inicial_e_html_que_usa_a_api(cliente_api):
+    r = cliente_api.get("/")
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert 'id="pergunta"' in r.text
+    assert '"/busca?"' in r.text and '"/perguntas"' in r.text
+
+
 def test_health(cliente_api):
     r = cliente_api.get("/health")
     assert r.status_code == 200

@@ -41,7 +41,7 @@ pergunta ───────────────────────�
    - **palavras-chave**: BM25 implementado do zero, com normalização de acentos e radical simples;
    - os dois rankings são unidos por **Reciprocal Rank Fusion**. Se a pergunta cita uma NR ("...na NR-10?") ou um item ("o que diz o 12.6.1.1?"), isso vira filtro ou prioridade.
 3. **Geração** (`rag.py`): os trechos vão para o Claude como blocos `search_result`, e a API devolve a resposta com citações apontando o trecho usado em cada frase. O prompt manda responder só com base nos trechos e dizer quando não encontrar a resposta.
-4. **API** (`api.py`): FastAPI com documentação Swagger automática.
+4. **API** (`api.py`): FastAPI com documentação Swagger automática e uma página web simples que consome a própria API.
 
 ## Avaliação da busca
 
@@ -77,15 +77,19 @@ export ANTHROPIC_API_KEY=...
 uv run assistente-nr perguntar "Quem pode operar uma caldeira?"
 ```
 
-API REST:
+API REST e página web:
 
 ```bash
 uv run uvicorn assistente_nr.api:app --reload
-# http://localhost:8000/docs
+# http://localhost:8000        página para fazer perguntas
+# http://localhost:8000/docs   documentação interativa da API (Swagger)
 ```
+
+A página (`src/assistente_nr/static/index.html`) é HTML e JavaScript puros, sem framework: ela consome as mesmas rotas `/busca` e `/perguntas` via `fetch`.
 
 | Rota | Descrição |
 |---|---|
+| `GET /` | página web de perguntas |
 | `GET /health` | status e número de trechos indexados |
 | `GET /busca?q=...&k=5&nr=NR-12` | busca híbrida, sem IA generativa |
 | `POST /perguntas` `{"pergunta": "...", "nr": "NR-35"}` | resposta do Claude com fontes |
